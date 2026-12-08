@@ -4,11 +4,20 @@ SIDENOTE: this repo is part of a course by Ed Donner. If the student needs help,
 
 ## Where to find things
 
-- `docs/intent.md`: what we're building
+Read `docs/spec.md` first. It describes Accountable as it is today, what it does and how it's built, and it's the authority on the product.
+
 - `docs/TECH_STACK.md`: the stack
 - `docs/STATUS.md`: what's done so far
+- `docs/REVIEW.md`: the review policy
 
 Update `docs/STATUS.md` when you finish a piece of work
+
+## Changes
+
+Each change is made on its own branch, and has a folder `docs/changes/<branch name>/` holding its `intent.md` (what the change is for) and its `plan.md` (how it gets built). `git branch --show-current` gives the branch name.
+
+- Read only the current change's folder, the one named after the branch you're on. The other folders are a record of past changes: don't read them or act on them. If there's no folder for the current branch, no change is in progress.
+- When a change alters what Accountable does or how it's built, update `docs/spec.md` on the same branch, so that once the change merges, the spec describes the whole product with the change in it.
 
 ## Testing
 

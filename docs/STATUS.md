@@ -1,4 +1,8 @@
-The MVP is built and its automated tests pass. `docs/intent.md` says what it is, `docs/spec.md` has the requirements and design, `docs/TECH_STACK.md` has the stack, and `docs/plan.md` is the build plan that was followed. Stage 6 is complete.
+The MVP is built and its automated tests pass. `docs/spec.md` describes the product as it is today, `docs/TECH_STACK.md` has the stack, and the MVP's intent and the build plan that was followed are in `docs/changes/mvp/`. Stage 6 is complete.
+
+## Docs reorganized for future changes
+
+On the `harness` branch, `docs/intent.md` and `docs/plan.md` moved into `docs/changes/mvp/`. `docs/spec.md` now stands on its own: it brings in the problem, users and "not yet" list from the intent, the stage probabilities, and the layout rules from the plan, and it no longer defers to the intent. `AGENTS.md` says to read the spec first and only the current change's folder, and `docs/REVIEW.md` flags code the spec doesn't describe. No code changed.
 
 ## Build progress
 
