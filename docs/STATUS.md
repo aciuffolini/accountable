@@ -32,6 +32,23 @@ The checks were then run on Windows 11 for the first time, where `npm run check`
 - **A slow test:** the timeline test that draws 525 entries took over 5 seconds under the full run, so it has 20.
 - **gitleaks:** its own rules skip a virtual environment's packages in the Mac and Linux layout but not in the Windows one (`.venv/Lib/site-packages`), where two variable names in SQLAlchemy read as keys. With the project owner's agreement, `.gitleaks.toml` allows that folder too.
 
+## Hooks
+
+Three hooks run the checks without anyone having to remember them:
+
+- **Before each commit:** lefthook formats the staged files and adds the changes to the commit, then runs ESLint, ruff check, tsc, ty and gitleaks. It leaves out the tests and takes a few seconds. `npm install` sets it up.
+- **When the coding agent finishes a turn:** a hook runs `npm run check:quick` and sends any failure back to the agent, once a turn, so it can't loop.
+- **Edits to `.env`:** a hook stops the agent's file tools on any file called `.env`, and any shell command that names it.
+
+Testing them showed that gitleaks only said how many secrets it found, not where, in the hook and in `npm run check` alike. Both now name the file and line, with the secret hidden. `npm run check:quick -- --failures-only` is new: it shows only what failed, and the agent's hook sends that.
+
+Testing them on Windows turned up two more problems, now fixed:
+
+- **The commit hook's secrets check never ran gitleaks.** On Windows, lefthook hands each command to `sh` as one quoted string, and the quotes inside the old one-line check broke it. It's now `scripts/staged-secrets.mjs`, which says how to install gitleaks if it's missing.
+- **The agent's Stop hook failed 282 frontend tests that pass.** Claude Code starts it as `c:\...`, Windows spells the folder `C:\...`, and Vitest took the two for different folders and loaded React twice. `ROOT` in `scripts/setup.mjs` now takes the folder's own spelling from Windows, so every script works however it's started.
+
+How they were tested, on Windows 11: real `git commit`s with a fake GitHub token and with an unused variable were both refused, and nothing was committed; staged files that were badly formatted, in JavaScript and Python, came out formatted and staged again; the secrets check was run with gitleaks taken off the PATH. The `.env` guard was given sample tool calls, and it stopped the agent's own Write, Bash and PowerShell calls in this session. The Stop hook was run as a repeat stop, which let the agent stop in a tenth of a second without checking, then with a lint error, which it sent back, then on a clean tree, started the way Claude Code starts it.
+
 ## Build progress
 
 - **Phase 1, a shell that runs:** done.
