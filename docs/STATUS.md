@@ -4,6 +4,8 @@ The MVP is built and its automated tests pass. `docs/spec.md` describes the prod
 
 On the `harness` branch, `docs/intent.md` and `docs/plan.md` moved into `docs/changes/mvp/`. `docs/spec.md` now stands on its own: it brings in the problem, users and "not yet" list from the intent, the stage probabilities, and the layout rules from the plan, and it no longer defers to the intent. `AGENTS.md` says to read the spec first and only the current change's folder, and `docs/REVIEW.md` flags code the spec doesn't describe. No code changed.
 
+`docs/STANDARDS.md` holds the project owner's coding standards. `AGENTS.md` points to it, and `docs/REVIEW.md` checks every change against it.
+
 ## Build progress
 
 - **Phase 1, a shell that runs:** done.
