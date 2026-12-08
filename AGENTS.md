@@ -10,6 +10,7 @@ Read `docs/spec.md` first. It describes Accountable as it is today, what it does
 - `docs/STANDARDS.md`: how code is written in this repo. Follow it in every change.
 - `docs/STATUS.md`: what's done so far
 - `docs/REVIEW.md`: the review policy
+- `docs/IMPROVE.md`: how to improve the harness. Follow it at Deploy, after the review fixes and before the merge.
 
 Update `docs/STATUS.md` when you finish a piece of work
 

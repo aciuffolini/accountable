@@ -58,6 +58,10 @@ Running the checks on Linux for the first time found two things, both now fixed:
 - **`npm run dev` could finish before the backend had stopped.** concurrently starts each server through a shell, and on Linux that shell stays in between. A stop ends the shell at once, so the script exited while the backend still held its port, for up to about 100ms. Starting again straight away said the port was in use, and one end-to-end test failed that way. Each server now starts with `exec`, so the shell becomes the server. The Mac wasn't affected.
 - **There was no Playwright report to keep.** Playwright only wrote the results the summary reads, into the temporary folder, and the screenshots of any failures went with that folder at the end of each run. An HTML report with those screenshots is now kept in `playwright-report/main` and `playwright-report/speed`.
 
+## Improving the harness
+
+`docs/IMPROVE.md` is the last step at Deploy, after the review fixes and before the merge: it turns what went wrong on a change into a correction in the harness. `AGENTS.md` points to it.
+
 ## Build progress
 
 - **Phase 1, a shell that runs:** done.
