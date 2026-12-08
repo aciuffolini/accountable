@@ -6,6 +6,32 @@ On the `harness` branch, `docs/intent.md` and `docs/plan.md` moved into `docs/ch
 
 `docs/STANDARDS.md` holds the project owner's coding standards. `AGENTS.md` points to it, and `docs/REVIEW.md` checks every change against it.
 
+## Code checks
+
+`npm run check` runs Prettier, ESLint (the recommended JavaScript, TypeScript, React Hooks and accessibility rules), ruff format, ruff check, a complexity limit of 15 per function, tsc, ty and gitleaks, then everything `npm test` runs, and fails if any of them fail. `npm run check:quick` leaves out the end-to-end and speed tests, and `npm run format` fixes the formatting. `npm test` now also fails if the unit tests cover less than 80% of the app code. gitleaks has to be installed separately, and the check says how if it's missing.
+
+Everything the checks found was fixed in the code, with no rule turned off or loosened:
+
+- **Formatting:** Prettier and ruff format reformatted the code at 120 characters wide, as it was already written.
+- **Complexity:** the deal, contact and organization forms, `api()`, the data table and the board were split into smaller functions and components. The deal form was at 42.
+- **React Hooks:** the forms use `useWatch` in place of `watch`, the table's search box no longer sets state in an effect, and the board reads its refs only in effects and handlers.
+- **Accessibility:** the record picker says what it opens, and the board's pick-up handlers sit on the cards instead of a plain `div`.
+- **Types:** ty found 71 problems. The routes now build the reply models they say they return, updates mark an unsent field with Pydantic's `MISSING` instead of `None`, new ids come back through `RETURNING`, and FastAPI's dependencies use `Annotated`. The same 741 requests gave byte-identical replies before and after.
+- **Coverage:** frontend unit coverage was 56%. New tests cover every page, the charts, the shell, the routes and the pipeline board, and it's now about 98% of lines and 95% of branches. The backend is at 99%. A slow timeline test, which timed out with coverage on, now finds its button once instead of searching the page each time.
+
+`typescript-eslint` can't read TypeScript 7, so the root has TypeScript 6.0 for ESLint alone, and the type check still uses TypeScript 7. `docs/spec.md` has the details.
+
+### First run on Windows
+
+The checks were then run on Windows 11 for the first time, where `npm run check` passes too: all 1,555 tests, with frontend coverage at 98% of lines and 95% of branches, and the backend at 99%. Making it pass there took these changes:
+
+- **Line endings:** git on Windows checked files out with CRLF, so Prettier flagged nearly every file. `.gitattributes` now checks text files out with LF everywhere.
+- **Stopping a copy of the app:** Windows can't send Ctrl+C to one process, so the end-to-end tests ended `dev.mjs` alone and left its servers running on the copy ports, which failed every later start. `e2e/helpers.ts` now ends the whole process tree on Windows, as closing the terminal window does, and retries removing the copy's folder while Windows releases the database file. A real Ctrl+C in a Windows terminal reaches every process in it, so that still needs a check by hand.
+- **`npm run seed` and `npm run empty` in the tests:** the helper ran `npm` directly, which Windows can't do. It now uses `commandFor` from `scripts/setup.mjs`, like the scripts do.
+- **Paths:** two unit tests expected `/` in file paths. They now accept the platform's own separator.
+- **A slow test:** the timeline test that draws 525 entries took over 5 seconds under the full run, so it has 20.
+- **gitleaks:** its own rules skip a virtual environment's packages in the Mac and Linux layout but not in the Windows one (`.venv/Lib/site-packages`), where two variable names in SQLAlchemy read as keys. With the project owner's agreement, `.gitleaks.toml` allows that folder too.
+
 ## Build progress
 
 - **Phase 1, a shell that runs:** done.
@@ -151,10 +177,10 @@ Everything lives in one file, `data/accountable.db`. Copy that file somewhere sa
 
 ### Not yet proven
 
-Accountable has only been run on a Mac. It's built to work the same on Windows and Linux, but nobody has tried it there yet. Safari and Firefox may work, but only Chrome is checked.
+Accountable has been run on a Mac and on Windows 11, where all its tests pass. It's built to work the same on Linux, but nobody has tried it there yet. Safari and Firefox may work, but only Chrome is checked.
 
 ## Running the tests
 
-`npm test` runs the type check and every test: backend, frontend and end-to-end. It takes about two minutes on a 10-core Mac, and ends with a short summary. It keeps going if one part fails, names what failed at the end, and exits with an error. A leftover `.only` in a test also counts as a failure, because it would quietly skip other tests. It uses its own temporary databases, so it never touches your data.
+`npm run check` runs the code checks and then `npm test`. `npm test` runs the type checks and every test: backend, frontend and end-to-end. It takes about two minutes on a 10-core Mac, and ends with a short summary. It keeps going if one part fails, names what failed at the end, and exits with an error. A leftover `.only` in a test also counts as a failure, because it would quietly skip other tests. It uses its own temporary databases, so it never touches your data.
 
 The end-to-end tests run side by side, using a number of workers chosen from your computer's cores and memory, so a smaller computer runs fewer at once and takes longer. To set the number yourself, for example while the computer is busy, run `ACCOUNTABLE_TEST_WORKERS=2 npm test`. The speed tests always run last and alone, so their timings are fair.

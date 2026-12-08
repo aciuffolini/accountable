@@ -45,7 +45,7 @@ These are the project owner's decisions on the concerns raised so far.
 2. **Small chips use slightly darker Raspberry and Cerulean.** White text on the brand colors is 3.62:1 and 3.96:1, below the usual 4.5:1 minimum for small text. Small chips use `#D23E62` and `#107FA4` instead, which reach 4.5:1 and look almost the same. This is an agreed exception to the brand, for small chips only. See [the color tokens](#color-tokens). The pipeline band, the funnel, the pipeline's column headers and the delete buttons keep the exact brand colors, so small white text on their Cerulean and Raspberry fills stays at 3.96:1 and 3.62:1.
 3. **No undo on the pipeline.** It isn't needed yet. Dropping a card on Won replaces the expected close date and any hand-set probability, and makes the main contact a customer. Dragging it back restores none of these, but a message after the drop says exactly what changed.
 4. **No backups or export.** Everything lives in `data/accountable.db`, so a reset, `git clean -x`, deleting the folder or losing the laptop loses it all. The two wipe commands show what will be lost and require typing `yes`, and `docs/STATUS.md` explains that copying the file is the backup.
-5. **Windows and Linux stay untested for now.** The same command has to work on Mac, Linux and Windows (C1). The build avoids anything platform-specific, but it has only been run on a Mac, so the other two are unproven until someone tries them.
+5. **Linux stays untested for now.** The same command has to work on Mac, Linux and Windows (C1). The build avoids anything platform-specific. Every test passes on a Mac and on Windows 11, but Linux is unproven until someone tries it.
 6. **Chrome only for now.** It's the one supported and tested browser. Safari and Firefox may work, but nobody has checked.
 7. **The project owner does the no-instructions check for H9.** The end-to-end tests prove each of the five answers is within two clicks of the dashboard, and the project owner checks by hand that someone new can find them with no instructions.
 
@@ -311,13 +311,16 @@ The browser only ever talks to one address, so the backend needs no cross-origin
 
 ```
 package.json, package-lock.json   root scripts, npm workspace for frontend/
-pyproject.toml, uv.lock           backend/accountable/ as an installable package
+pyproject.toml, uv.lock           backend/accountable/ as an installable package, and the ruff, ty and coverage settings
 playwright.config.ts
+eslint.config.js, .prettierrc.json, .prettierignore, .gitleaks.toml   settings for npm run check
 shared/                           expected-revenue-cases.json and website-cases.json, read by both unit test suites
 scripts/
   setup.mjs                       shared setup, used by the scripts below that start things, Node built-ins only
   dev.mjs                         npm run dev
   test.mjs                        npm test
+  check.mjs                       npm run check and npm run check:quick
+  checks.mjs                      runs the layers behind both, side by side where it can, and prints one summary
   data.mjs                        npm run seed and npm run empty
   test-plan.mjs                   how npm test shares out the machine, and where each worker's servers are
   test-servers.mjs                starts one backend and one Vite server for each Playwright worker
@@ -385,9 +388,12 @@ Versions were checked on 2026-10-31. All of them accept React 19.3, and Tailwind
 | Running both servers | concurrently |
 | Backend | FastAPI, Uvicorn, SQLAlchemy Core, Alembic, Pydantic |
 | Frontend tools | `typescript`, `@vitejs/plugin-react`, `@tailwindcss/vite` |
-| Test tools | Vitest, `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event`, `jsdom`, `pytest`, `httpx`, `@playwright/test` |
+| Test tools | Vitest, `@vitest/coverage-v8`, `@testing-library/react`, `@testing-library/dom`, `@testing-library/user-event`, `jsdom`, `pytest`, `pytest-cov`, `httpx`, `@playwright/test` |
+| Code checks | Prettier, ESLint 9 with `typescript-eslint`, `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y`, ruff, ty, gitleaks |
 
-Alembic is here because people will have real data in the database from day one, and later features will change the tables. Without migrations, the only way to pick up a new column would be a reset that wipes that data. Migrations run by themselves when the backend starts.
+- **Two TypeScripts:** the type check uses TypeScript 7, from `frontend/`. `typescript-eslint` can't read TypeScript 7 yet, because it has no JavaScript API, so the root has TypeScript 6.0 for ESLint alone. When `typescript-eslint` supports 7, the root one goes.
+- **ESLint 9:** `eslint-plugin-jsx-a11y` doesn't support ESLint 10 yet.
+- **Migrations:** Alembic is here because people have real data in the database, and later features will change the tables. Without migrations, the only way to pick up a new column would be a reset that wipes that data. Migrations run by themselves when the backend starts.
 
 ## Data model
 
@@ -695,7 +701,10 @@ The figures in the mockups come from `docs/mockups/shared.js` and are examples. 
 | Command | What it does |
 |---|---|
 | `npm run dev` | Sets up if needed, starts the app, prints its address |
-| `npm test` | Sets up if needed, runs the type check and all tests, fails if any fail |
+| `npm test` | Sets up if needed, runs the type checks and all tests, fails if any fail or unit coverage is under 80% |
+| `npm run check` | Runs the code checks below, then everything `npm test` runs, and fails if any of them fail |
+| `npm run check:quick` | The same, without the end-to-end and speed tests |
+| `npm run format` | Fixes the formatting with Prettier and ruff |
 | `npm run seed` | Resets to the sample data, after asking |
 | `npm run empty` | Empties the database, after asking |
 
@@ -729,7 +738,7 @@ There's no sign-in, so the app relies on being reachable only from this computer
 
 ## Testing
 
-`npm test` runs a TypeScript type check, because Vite doesn't check types, then all three layers, and uses a database of its own.
+`npm test` runs the type checks, tsc on the frontend, because Vite doesn't check types, and ty on the backend, then all three layers, and uses databases of its own. `scripts/checks.mjs` picks the database path once and passes it down. Pytest and Playwright refuse to start without it, or with a path inside `data/`, so a test can never wipe real data.
 
 **Backend (pytest)**, on a fresh temporary database each test:
 
@@ -742,8 +751,20 @@ There's no sign-in, so the app relies on being reachable only from this computer
 - Sample data meets every line of M3, including when seeded on the 1st of a month
 - An emptied database stays empty after a restart
 - Migrations build the same tables as `tables.py`
+- Every route the app has gets the security and bad-input checks, taken from the app's own list of routes
 
-**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, and the table's search and sort.
+**Frontend (Vitest):** money and date formatting, including dates near midnight, expected revenue and board totals using the same cases as the backend, the deal form's stage behavior, the table's search and sort, and every page, chart and the pipeline board as a user sees them, with the API stood in for by `mockApi` in `src/test-utils.tsx`. The board's tests give jsdom a plain layout, because jsdom lays nothing out, and move cards with the keyboard and the pointer.
+
+**Unit coverage:** `npm test` fails if the unit tests cover less than 80% of the app code. For `frontend/src` that's lines, statements, functions and branches, leaving out the tests and their helpers, `test-setup.ts` and `test-utils.tsx`. For `backend/accountable` it's lines and branches together. The end-to-end tests don't count towards it.
+
+**Code checks:** `npm run check` runs these alongside the type checks and unit tests, then the browser tests, and fails if any of them fail. Warnings fail it too.
+
+- Prettier on the code, settings and styles, 120 characters wide, as the code was already written. It leaves out Markdown, `docs/`, `course/`, `package-lock.json`, `.claude/` and `.mcp.json`, because their authors or their tools write them.
+- ESLint on all the JavaScript and TypeScript, with the recommended rules from ESLint, `typescript-eslint`, React Hooks and `jsx-a11y`, the last two on `frontend/src` only.
+- ruff format and ruff check on the backend, with ruff's default rules, 120 characters wide. Ruff also formats Python inside Markdown, so Markdown is left out.
+- A complexity of at most 15 per function, through ESLint's `complexity` rule and ruff's C901.
+- `.gitattributes` checks text files out with LF line endings on every platform, so Prettier sees the same files on Windows.
+- gitleaks on every commit and on the files as they are now, with gitleaks' own rules. `.gitleaks.toml` allows only `.env` and, on Windows, `.venv/Lib/site-packages`, both of which git ignores. gitleaks' own rules already skip a virtual environment's packages in the Mac and Linux layout. gitleaks is a program of its own, not an npm or Python package, so it has to be installed, and the check says how if it's missing.
 
 **End to end (Playwright Test)**, with the installed Chrome:
 

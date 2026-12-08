@@ -1,4 +1,4 @@
-import { execFileSync, spawn, type ChildProcess } from "node:child_process";
+import { execFileSync, spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";
 import net from "node:net";
 import { tmpdir } from "node:os";
@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 
 import type { APIRequestContext, Page } from "@playwright/test";
 
+import { commandFor } from "../scripts/setup.mjs";
 import { stackFor } from "../scripts/test-plan.mjs";
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -56,7 +57,13 @@ export function addContact(request: APIRequestContext, name: string, organizatio
   return post<{ id: number; name: string }>(request, "/contacts", { name, organization_id, ...values });
 }
 
-type DealFields = { organization_id: number; main_contact_id: number; stage?: string; value?: number; close_date?: string };
+type DealFields = {
+  organization_id: number;
+  main_contact_id: number;
+  stage?: string;
+  value?: number;
+  close_date?: string;
+};
 
 export function addDeal(request: APIRequestContext, name: string, fields: DealFields) {
   return post<{ id: number; name: string }>(request, "/deals", {
@@ -86,7 +93,11 @@ export async function addLinkedDeal(request: APIRequestContext, name: string, de
 
 export async function chooseInPicker(page: Page, label: string, name: string) {
   await page.getByRole("combobox", { name: label }).click();
-  await page.getByRole("dialog").last().getByPlaceholder(/^Search /).fill(name);
+  await page
+    .getByRole("dialog")
+    .last()
+    .getByPlaceholder(/^Search /)
+    .fill(name);
   await page.getByRole("option", { name }).first().click();
 }
 
@@ -99,7 +110,9 @@ export function card(page: Page, name: string) {
 }
 
 export async function cardOrder(page: Page, stage: string) {
-  return column(page, stage).locator("[data-deal]").evaluateAll((cards) => cards.map((item) => item.getAttribute("data-deal")));
+  return column(page, stage)
+    .locator("[data-deal]")
+    .evaluateAll((cards) => cards.map((item) => item.getAttribute("data-deal")));
 }
 
 type Spot = { x: number; y: number };
@@ -153,7 +166,12 @@ export type AppCopy = {
 
 export function makeCopyFolder() {
   const folder = mkdtempSync(path.join(tmpdir(), "accountable-copy-"));
-  return { folder, database: path.join(folder, "copy.db"), remove: () => rmSync(folder, { recursive: true, force: true }) };
+  return {
+    folder,
+    database: path.join(folder, "copy.db"),
+    // Windows keeps a file locked for a moment after the process holding it ends.
+    remove: () => rmSync(folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }),
+  };
 }
 
 export function copyEnv(database: string, extra: Record<string, string> = {}) {
@@ -180,6 +198,16 @@ export function runDevScript(env: NodeJS.ProcessEnv) {
   return { child, ...trackedProcess(child) };
 }
 
+/**
+ * Windows can't send Ctrl+C to one process: there, kill() ends dev.mjs alone and leaves
+ * its servers running. So on Windows this ends the whole process tree, as closing the
+ * terminal window does.
+ */
+function stopProcess(child: ChildProcess, signal: NodeJS.Signals) {
+  if (process.platform === "win32") spawnSync("taskkill", ["/pid", String(child.pid), "/T", "/F"], { stdio: "ignore" });
+  else child.kill(signal);
+}
+
 export async function startCopy(database: string, extra: Record<string, string> = {}): Promise<AppCopy> {
   const { child, output, exited } = runDevScript(copyEnv(database, extra));
   const deadline = Date.now() + 60_000;
@@ -190,7 +218,7 @@ export async function startCopy(database: string, extra: Record<string, string> 
   return {
     output,
     stop: (signal = "SIGINT") => {
-      child.kill(signal);
+      stopProcess(child, signal);
       return exited;
     },
   };
@@ -209,7 +237,8 @@ export function portIsOpen(port: number) {
 
 export function dataCommand(database: string, command: "seed" | "empty", extra: string[] = [], input?: string) {
   try {
-    return execFileSync("npm", ["run", "--silent", command, "--", ...extra], {
+    const [program, args] = commandFor("npm", ["run", "--silent", command, "--", ...extra]);
+    return execFileSync(program, args, {
       cwd: ROOT,
       env: copyEnv(database),
       input: input ?? "",
