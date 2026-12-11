@@ -135,7 +135,7 @@ The fields are under [Data model](#data-model). Each stage has a usual probabili
 
 ## Light and dark mode
 
-- **L1.** A toggle in the top bar switches between light mode and dark mode on every screen, including the "no longer exists" screens. The switch is instant, with no reload, and keeps what's on screen: search, scroll, an open dialog and anything typed in it.
+- **L1.** A toggle in the top bar switches between light mode and dark mode on every screen, including the "no longer exists" screens. The switch is instant, with no reload, and keeps what's on screen: the page, its search and its scroll position.
 - **L2.** Light mode is the default. The choice is remembered, so it survives a refresh and a restart, and the page opens in the saved mode with no flash of the other one.
 - **L3.** Everything follows the mode: every section and record page, dialogs, pickers, messages, charts and their tooltips, the board while a card is dragged, and the connection-lost message.
 - **L4.** Light mode looks exactly as it did before dark mode existed, apart from the toggle.
