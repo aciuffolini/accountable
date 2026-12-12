@@ -2,12 +2,14 @@
 // Node built-ins only: on the first run, no npm package is installed yet.
 
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, statSync } from "node:fs";
+import { existsSync, realpathSync, statSync } from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// As Windows spells it. A script started as c:\... rather than C:\..., as the coding agent's
+// hooks are, would otherwise hand that spelling on, and Vitest would load React twice.
+export const ROOT = realpathSync.native(path.resolve(path.dirname(fileURLToPath(import.meta.url)), ".."));
 export const MIN_NODE_MAJOR = 24;
 
 // npm writes package-lock.json and the hidden lockfile within a millisecond of

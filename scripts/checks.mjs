@@ -26,7 +26,7 @@ const playwright = bin("@playwright", "test", "cli.js");
 const frontendRequire = createRequire(path.join(ROOT, "frontend", "package.json"));
 const tsc = path.join(path.dirname(frontendRequire.resolve("typescript/package.json")), "bin", "tsc");
 
-const GITLEAKS_HELP =
+export const GITLEAKS_HELP =
   "The secrets check needs gitleaks, which isn't installed. Install it from https://github.com/gitleaks/gitleaks#installing and try again.";
 
 // Captured output loses its color unless the runner is told it's still wanted.

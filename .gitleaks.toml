@@ -6,3 +6,10 @@ useDefault = true
 [[allowlists]]
 description = "The local .env file, which git ignores"
 paths = ['''(^|/)\.env$''']
+
+# gitleaks' own rules skip a virtual environment's packages in the Mac and Linux layout
+# (.venv/lib/python3.12/site-packages), but not in the Windows one, where its variable
+# names in other people's code read as keys. The project owner agreed to this one.
+[[allowlists]]
+description = "Installed Python packages in the git-ignored .venv, Windows layout"
+paths = ['''(^|/)\.venv/Lib/site-packages/''']
